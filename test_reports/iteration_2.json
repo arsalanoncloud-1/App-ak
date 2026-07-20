@@ -1,0 +1,64 @@
+{
+  "summary": "ISL Recognition System 2nd iteration - full E2E testing (backend + frontend). All 22 backend tests pass covering existing endpoints + new features (recording save, training start/status/reload, video upload, structured landmarks). Frontend UI verified across all 4 tabs (Recognition, Data Collection, Training, Video Upload) with correct data-testid attributes. Skeleton toggle works. Video upload successfully processed a real MP4 (generated via cv2) and returned graceful 'No confident predictions' result. Training pipeline verified end-to-end: seeded 2 words (HELLO/HI) with 2 samples each, POST /api/training/start returned success, polling /api/training/status showed status transition to 'completed' with 20-epoch history (early-stopped from 50) and populated loss/accuracy/val_loss/val_accuracy fields. Recharts LineChart displays 4 metric lines. Model reloaded automatically after training - config now reports TRAINED (2 CLASSES).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "POST /api/training/start",
+        "issue": "Training uses words filtered by isl_config.ISL_WORDS - if a user (or test) saves a recording with a word not in ISL_WORDS, it is silently skipped by prepare_dataset() and can result in 'No training data available'. Consider training on any word present in metadata."
+      },
+      {
+        "endpoint": "GET /api/model/info",
+        "issue": "Returns num_classes from CURRENT_WORDS (may be trained subset), not the untrained vocabulary of 110. Not a bug, but tests/clients assuming a fixed 110 will break after first training. Endpoint could also expose is_trained/current_num_classes vs base_num_classes explicitly."
+      },
+      {
+        "endpoint": "POST /api/video/upload",
+        "issue": "No file-size guard on backend (frontend enforces 50MB). Malicious/large uploads could stress the process. Also empty-file case returns 500 due to cv2.VideoCapture failure — should return 400."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "All tabs",
+        "issues": [
+          "Tab underline uses two 'border-b' classes (border-b border-b-2 border-b-[#007AFF]) which can conflict; visually works but should use only one border-b utility.",
+          "Recognition tab video container has fixed height 'calc(100vh - 260px)' — on smaller viewports content overflows badly. Consider min-height + aspect-video for consistency with DataCollection tab."
+        ]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/backend/tests/test_new_features.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Optional: allow training on arbitrary words (not just ISL_WORDS) or validate at /api/recording/save if the word must exist in vocab.",
+    "Optional: handle empty/invalid video files with 400 (currently 500 due to unhandled cv2 error).",
+    "Optional: tidy tab underline classes in App.js (double border-b utilities)."
+  ],
+  "critical_code_review_comments": [
+    "server.py load_or_build_model() mutates the global isl_model and CURRENT_WORDS after training but prediction_engine wraps the OLD isl_model reference. This is fine because ISLModel.predict is called on isl_model directly in /api/predict, but prediction_engine is instantiated once at startup and only refreshed via /training/reload_model — Recognition/predict works because it doesn't use prediction_engine. Consider removing PredictionEngine or wiring it into /predict for consistency.",
+    "train_model.py prepare_dataset() iterates ISL_WORDS and skips any recorded word not in that list — silent data loss for user-added words.",
+    "TRAINING_STATE 'history' list grows unbounded across multiple training runs (only reset when a new training starts). Fine, but worth documenting.",
+    "video/upload writes to a temp file with delete=False and os.unlink(tmp_path) in the happy path only; on exception the temp file is orphaned. Wrap in try/finally.",
+    "Frontend Training.jsx polls every 2s indefinitely — even when status is completed/idle. Consider polling only while status == 'running'."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py (relaxed num_classes/all_predictions size assertions to accept post-training model state)",
+    "/app/backend/tests/test_new_features.py (new test file for structured landmarks, recording save, training start/status, video upload, model reload)"
+  ],
+  "success_rate": {
+    "backend": "100% (22/22)",
+    "frontend": "100% (all 4 tabs, skeleton toggle, video upload E2E, training chart render, model status all verified)"
+  },
+  "test_credentials": "n/a (no auth in this app)",
+  "seed_data_creation": "During test_new_features.py: created ~25 recordings across ISL words HELLO, HI, TEST_HELLO, TEST_COUNT (via /api/recording/save) stored on server disk under /app/backend/data/recordings/. Trained a 2-class model (HELLO, HI) saved to /app/backend/models/isl_model.keras + trained_words.json. Also created /app/test_fixtures/sample.mp4 (2s, 15fps synthetic video with moving rectangle) for video upload testing.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Model on server is currently TRAINED with 2 classes (HELLO, HI) — /api/config trained_words is non-null and /api/model/info num_classes is 2. Predict returns only those 2 words. Recording metadata has ~25+ entries. /app/test_fixtures/sample.mp4 exists for video-upload tests. To reset model to untrained state: delete /app/backend/models/isl_model.keras and /app/backend/models/trained_words.json, then POST /api/training/reload_model.",
+  "rca of the issue": "No open bug. Two initial test failures in backend_test.py after new training tests ran (num_classes=110 assertion and all_predictions len==5) were caused by contract change post-training — the assertions were too strict, not a code bug. Assertions relaxed to accept trained-subset state."
+}

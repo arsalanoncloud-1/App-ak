@@ -1,10 +1,11 @@
-from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File
+from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, Form
 from fastapi.responses import JSONResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
+import tempfile
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
 from typing import List, Optional, Dict, Any
@@ -19,6 +20,7 @@ from lstm_model import ISLModel
 from prediction_engine import PredictionEngine
 from data_manager import DataManager
 from isl_config import ISL_WORDS, ISL_SENTENCES, MODEL_CONFIG
+import train_model
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -40,50 +42,51 @@ mp_processor = MediaPipeProcessor()
 isl_model = ISLModel()
 data_manager = DataManager()
 
-try:
-    model_path = ROOT_DIR / "models" / "isl_model.keras"
-    if model_path.exists():
-        isl_model.load_model(str(model_path))
-        logger.info("Loaded existing model")
-    else:
-        isl_model.build_model()
-        logger.info("Built new model")
-except Exception as e:
-    logger.warning(f"Could not load model: {e}. Building new model.")
-    isl_model.build_model()
+# Try to load trained model, else build default
+MODELS_DIR = ROOT_DIR / "models"
+MODELS_DIR.mkdir(exist_ok=True)
 
+def load_or_build_model():
+    """Load trained model if exists, else build default"""
+    global isl_model
+    model_path = MODELS_DIR / "isl_model.keras"
+    trained_words = train_model.get_trained_words()
+    
+    if model_path.exists() and trained_words:
+        try:
+            isl_model = ISLModel(num_classes=len(trained_words))
+            isl_model.load_model(str(model_path))
+            logger.info(f"Loaded trained model with {len(trained_words)} classes")
+            return trained_words
+        except Exception as e:
+            logger.warning(f"Could not load trained model: {e}")
+    
+    isl_model = ISLModel()
+    isl_model.build_model()
+    logger.info("Built new untrained model")
+    return ISL_WORDS
+
+CURRENT_WORDS = load_or_build_model()
 prediction_engine = PredictionEngine(isl_model)
 
-class FrameData(BaseModel):
-    frame: str
-    timestamp: float
 
 class LandmarkExtractionRequest(BaseModel):
     frames: List[str]
+    include_structured: bool = False
 
-class LandmarkExtractionResponse(BaseModel):
-    landmarks: List[List[float]]
-    total_frames: int
-    landmarks_shape: List[int]
 
 class PredictionRequest(BaseModel):
     landmarks: List[List[float]]
 
-class PredictionResponse(BaseModel):
-    predicted_word: str
-    confidence: float
-    class_index: int
-    all_predictions: Optional[Dict[str, float]] = None
 
 class RecordingRequest(BaseModel):
     word: str
     landmarks: List[List[float]]
 
-class RecordingResponse(BaseModel):
-    recording_id: str
-    word: str
-    num_frames: int
-    message: str
+
+class TrainingRequest(BaseModel):
+    epochs: int = 50
+
 
 class RecognitionHistory(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -93,31 +96,59 @@ class RecognitionHistory(BaseModel):
     confidence: float
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+
 class RecognitionHistoryCreate(BaseModel):
     word: str
     sentence: str
     confidence: float
 
+
+def landmarks_to_structured(results):
+    """Convert MediaPipe results to structured format for frontend rendering"""
+    structured = {
+        "left_hand": [],
+        "right_hand": [],
+        "pose": []
+    }
+    
+    if results.left_hand_landmarks:
+        for lm in results.left_hand_landmarks.landmark:
+            structured["left_hand"].append({"x": lm.x, "y": lm.y, "z": lm.z})
+    
+    if results.right_hand_landmarks:
+        for lm in results.right_hand_landmarks.landmark:
+            structured["right_hand"].append({"x": lm.x, "y": lm.y, "z": lm.z})
+    
+    if results.pose_landmarks:
+        for lm in results.pose_landmarks.landmark:
+            structured["pose"].append({"x": lm.x, "y": lm.y, "z": lm.z, "visibility": lm.visibility})
+    
+    return structured
+
+
 @api_router.get("/")
 async def root():
     return {"message": "ISL Recognition System API", "version": "1.0"}
 
+
 @api_router.get("/config")
 async def get_config():
-    """Get system configuration"""
     return {
         "vocabulary_size": len(ISL_WORDS),
         "vocabulary": ISL_WORDS,
         "sentences": ISL_SENTENCES,
         "model_config": MODEL_CONFIG,
-        "total_landmarks": 258
+        "total_landmarks": 258,
+        "trained_words": train_model.get_trained_words(),
+        "current_words": CURRENT_WORDS
     }
+
 
 @api_router.post("/landmarks/extract")
 async def extract_landmarks(request: LandmarkExtractionRequest):
-    """Extract landmarks from base64 encoded frames"""
     try:
         all_landmarks = []
+        structured_landmarks = []
         
         for frame_b64 in request.frames:
             try:
@@ -129,6 +160,8 @@ async def extract_landmarks(request: LandmarkExtractionRequest):
                 if results:
                     landmarks = mp_processor.landmarks_to_array(results)
                     all_landmarks.append(landmarks.tolist())
+                    if request.include_structured:
+                        structured_landmarks.append(landmarks_to_structured(results))
             except Exception as e:
                 logger.error(f"Error processing frame: {e}")
                 continue
@@ -136,18 +169,24 @@ async def extract_landmarks(request: LandmarkExtractionRequest):
         if not all_landmarks:
             raise HTTPException(status_code=400, detail="No landmarks extracted")
         
-        return {
+        response = {
             "landmarks": all_landmarks,
             "total_frames": len(all_landmarks),
             "landmarks_shape": [len(all_landmarks), len(all_landmarks[0])]
         }
+        if request.include_structured:
+            response["structured_landmarks"] = structured_landmarks
+        
+        return response
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error in landmark extraction: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+
 @api_router.post("/predict")
 async def predict_sign(request: PredictionRequest):
-    """Predict ISL sign from landmarks"""
     try:
         landmarks_array = np.array(request.landmarks)
         
@@ -158,11 +197,17 @@ async def predict_sign(request: PredictionRequest):
             landmarks_array = landmarks_array[:MODEL_CONFIG["sequence_length"]]
         
         class_idx, confidence = isl_model.predict(landmarks_array)
-        predicted_word = ISL_WORDS[class_idx]
+        
+        # Use current words (may be trained subset or full vocabulary)
+        words_list = CURRENT_WORDS
+        if class_idx >= len(words_list):
+            class_idx = 0
+        
+        predicted_word = words_list[class_idx]
         
         all_preds = isl_model.predict_batch(np.expand_dims(landmarks_array, axis=0))[0]
         top_5_indices = np.argsort(all_preds)[-5:][::-1]
-        all_predictions = {ISL_WORDS[i]: float(all_preds[i]) for i in top_5_indices}
+        all_predictions = {words_list[i]: float(all_preds[i]) for i in top_5_indices if i < len(words_list)}
         
         return {
             "predicted_word": predicted_word,
@@ -174,26 +219,28 @@ async def predict_sign(request: PredictionRequest):
         logger.error(f"Error in prediction: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+
 @api_router.post("/recording/save")
 async def save_recording(request: RecordingRequest):
-    """Save a recording for training"""
     try:
         landmarks_array = np.array(request.landmarks)
         recording_id = data_manager.save_recording(request.word, landmarks_array)
+        stats = data_manager.get_dataset_statistics()
         
         return {
             "recording_id": recording_id,
             "word": request.word,
             "num_frames": len(landmarks_array),
+            "total_samples_for_word": stats["word_counts"].get(request.word, 0),
             "message": "Recording saved successfully"
         }
     except Exception as e:
         logger.error(f"Error saving recording: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+
 @api_router.get("/recordings/stats")
 async def get_recording_stats():
-    """Get dataset statistics"""
     try:
         stats = data_manager.get_dataset_statistics()
         return stats
@@ -201,24 +248,148 @@ async def get_recording_stats():
         logger.error(f"Error getting stats: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+
 @api_router.get("/model/info")
 async def get_model_info():
-    """Get model information"""
     try:
+        trained_words = train_model.get_trained_words()
         return {
-            "num_classes": len(ISL_WORDS),
+            "num_classes": len(CURRENT_WORDS),
             "sequence_length": MODEL_CONFIG["sequence_length"],
             "model_architecture": "Bidirectional LSTM",
             "input_shape": [MODEL_CONFIG["sequence_length"], 258],
-            "total_parameters": isl_model.model.count_params() if isl_model.model else 0
+            "total_parameters": isl_model.model.count_params() if isl_model.model else 0,
+            "is_trained": trained_words is not None,
+            "trained_words_count": len(trained_words) if trained_words else 0
         }
     except Exception as e:
         logger.error(f"Error getting model info: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+
+@api_router.post("/training/start")
+async def start_training(request: TrainingRequest):
+    try:
+        result = train_model.start_training(epochs=request.epochs)
+        return result
+    except Exception as e:
+        logger.error(f"Error starting training: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@api_router.get("/training/status")
+async def get_training_status():
+    try:
+        status = train_model.get_training_status()
+        
+        # Reload model if training just completed
+        global CURRENT_WORDS
+        if status["status"] == "completed":
+            trained_words = train_model.get_trained_words()
+            if trained_words and trained_words != CURRENT_WORDS:
+                CURRENT_WORDS = load_or_build_model()
+        
+        return status
+    except Exception as e:
+        logger.error(f"Error getting training status: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@api_router.post("/training/reload_model")
+async def reload_model():
+    """Reload trained model"""
+    try:
+        global CURRENT_WORDS, prediction_engine
+        CURRENT_WORDS = load_or_build_model()
+        prediction_engine = PredictionEngine(isl_model)
+        return {"success": True, "num_classes": len(CURRENT_WORDS)}
+    except Exception as e:
+        logger.error(f"Error reloading model: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@api_router.post("/video/upload")
+async def upload_video(file: UploadFile = File(...)):
+    """Process uploaded video file and return predictions"""
+    try:
+        # Save uploaded file to temp
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as tmp:
+            content = await file.read()
+            tmp.write(content)
+            tmp_path = tmp.name
+        
+        # Extract frames
+        cap = cv2.VideoCapture(tmp_path)
+        fps = cap.get(cv2.CAP_PROP_FPS) or 30
+        
+        all_landmarks = []
+        frame_count = 0
+        max_frames = 300  # Limit to 10 seconds at 30fps
+        
+        while cap.isOpened() and frame_count < max_frames:
+            ret, frame = cap.read()
+            if not ret:
+                break
+            
+            # Sample every 3rd frame for speed
+            if frame_count % 3 == 0:
+                results = mp_processor.extract_landmarks(frame)
+                if results:
+                    landmarks = mp_processor.landmarks_to_array(results)
+                    all_landmarks.append(landmarks)
+            
+            frame_count += 1
+        
+        cap.release()
+        os.unlink(tmp_path)
+        
+        if len(all_landmarks) < 5:
+            raise HTTPException(status_code=400, detail="Not enough landmarks extracted from video")
+        
+        # Process in sliding windows for continuous prediction
+        seq_len = MODEL_CONFIG["sequence_length"]
+        predictions = []
+        
+        for i in range(0, len(all_landmarks) - seq_len + 1, seq_len // 2):
+            window = np.array(all_landmarks[i:i + seq_len])
+            if len(window) < seq_len:
+                padding = np.zeros((seq_len - len(window), window.shape[1]))
+                window = np.vstack([window, padding])
+            
+            class_idx, confidence = isl_model.predict(window)
+            words_list = CURRENT_WORDS
+            if class_idx < len(words_list):
+                predictions.append({
+                    "word": words_list[class_idx],
+                    "confidence": float(confidence),
+                    "frame_start": i,
+                    "frame_end": i + seq_len
+                })
+        
+        # Build sentence from unique consecutive predictions
+        sentence_words = []
+        last_word = None
+        for pred in predictions:
+            if pred["word"] != last_word and pred["confidence"] > 0.4:
+                sentence_words.append(pred["word"])
+                last_word = pred["word"]
+        
+        return {
+            "total_frames_processed": frame_count,
+            "landmarks_extracted": len(all_landmarks),
+            "predictions": predictions,
+            "sentence": " ".join(sentence_words),
+            "unique_words": list(set(sentence_words))
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error processing video: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @api_router.post("/history", response_model=RecognitionHistory)
 async def create_history(input: RecognitionHistoryCreate):
-    """Save recognition history"""
     history_dict = input.model_dump()
     history_obj = RecognitionHistory(**history_dict)
     
@@ -228,9 +399,9 @@ async def create_history(input: RecognitionHistoryCreate):
     _ = await db.recognition_history.insert_one(doc)
     return history_obj
 
+
 @api_router.get("/history", response_model=List[RecognitionHistory])
 async def get_history():
-    """Get recognition history"""
     history_items = await db.recognition_history.find({}, {"_id": 0}).sort("timestamp", -1).limit(50).to_list(50)
     
     for item in history_items:
@@ -239,11 +410,12 @@ async def get_history():
     
     return history_items
 
+
 @api_router.delete("/history")
 async def clear_history():
-    """Clear recognition history"""
     result = await db.recognition_history.delete_many({})
     return {"deleted_count": result.deleted_count}
+
 
 app.include_router(api_router)
 
@@ -254,6 +426,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 @app.on_event("shutdown")
 async def shutdown_db_client():

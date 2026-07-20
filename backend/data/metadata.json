@@ -1,0 +1,179 @@
+{
+  "recordings": [
+    {
+      "id": "TEST_HELLO_0",
+      "word": "TEST_HELLO",
+      "timestamp": "2026-07-20T06:25:01.167968+00:00",
+      "landmarks_file": "data/recordings/TEST_HELLO_0_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "TEST_COUNT_1",
+      "word": "TEST_COUNT",
+      "timestamp": "2026-07-20T06:25:01.219900+00:00",
+      "landmarks_file": "data/recordings/TEST_COUNT_1_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "TEST_COUNT_2",
+      "word": "TEST_COUNT",
+      "timestamp": "2026-07-20T06:25:01.270815+00:00",
+      "landmarks_file": "data/recordings/TEST_COUNT_2_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "TEST_TRAIN_A_3",
+      "word": "TEST_TRAIN_A",
+      "timestamp": "2026-07-20T06:25:01.273907+00:00",
+      "landmarks_file": "data/recordings/TEST_TRAIN_A_3_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "TEST_TRAIN_A_4",
+      "word": "TEST_TRAIN_A",
+      "timestamp": "2026-07-20T06:25:01.369362+00:00",
+      "landmarks_file": "data/recordings/TEST_TRAIN_A_4_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "TEST_TRAIN_B_5",
+      "word": "TEST_TRAIN_B",
+      "timestamp": "2026-07-20T06:25:01.423783+00:00",
+      "landmarks_file": "data/recordings/TEST_TRAIN_B_5_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "TEST_TRAIN_B_6",
+      "word": "TEST_TRAIN_B",
+      "timestamp": "2026-07-20T06:25:01.615641+00:00",
+      "landmarks_file": "data/recordings/TEST_TRAIN_B_6_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "HELLO_7",
+      "word": "HELLO",
+      "timestamp": "2026-07-20T06:25:30.589251+00:00",
+      "landmarks_file": "data/recordings/HELLO_7_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "HELLO_8",
+      "word": "HELLO",
+      "timestamp": "2026-07-20T06:25:30.660496+00:00",
+      "landmarks_file": "data/recordings/HELLO_8_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "HI_9",
+      "word": "HI",
+      "timestamp": "2026-07-20T06:25:30.725635+00:00",
+      "landmarks_file": "data/recordings/HI_9_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "HI_10",
+      "word": "HI",
+      "timestamp": "2026-07-20T06:25:30.955835+00:00",
+      "landmarks_file": "data/recordings/HI_10_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "TEST_HELLO_11",
+      "word": "TEST_HELLO",
+      "timestamp": "2026-07-20T06:25:40.520877+00:00",
+      "landmarks_file": "data/recordings/TEST_HELLO_11_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "TEST_COUNT_12",
+      "word": "TEST_COUNT",
+      "timestamp": "2026-07-20T06:25:40.619548+00:00",
+      "landmarks_file": "data/recordings/TEST_COUNT_12_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "TEST_COUNT_13",
+      "word": "TEST_COUNT",
+      "timestamp": "2026-07-20T06:25:40.673178+00:00",
+      "landmarks_file": "data/recordings/TEST_COUNT_13_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "HELLO_14",
+      "word": "HELLO",
+      "timestamp": "2026-07-20T06:25:40.955105+00:00",
+      "landmarks_file": "data/recordings/HELLO_14_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "HELLO_15",
+      "word": "HELLO",
+      "timestamp": "2026-07-20T06:25:41.049558+00:00",
+      "landmarks_file": "data/recordings/HELLO_15_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "HI_16",
+      "word": "HI",
+      "timestamp": "2026-07-20T06:25:41.697776+00:00",
+      "landmarks_file": "data/recordings/HI_16_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "HI_17",
+      "word": "HI",
+      "timestamp": "2026-07-20T06:25:41.765595+00:00",
+      "landmarks_file": "data/recordings/HI_17_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "TEST_HELLO_18",
+      "word": "TEST_HELLO",
+      "timestamp": "2026-07-20T06:26:09.316528+00:00",
+      "landmarks_file": "data/recordings/TEST_HELLO_18_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "TEST_COUNT_19",
+      "word": "TEST_COUNT",
+      "timestamp": "2026-07-20T06:26:09.393080+00:00",
+      "landmarks_file": "data/recordings/TEST_COUNT_19_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "TEST_COUNT_20",
+      "word": "TEST_COUNT",
+      "timestamp": "2026-07-20T06:26:09.500298+00:00",
+      "landmarks_file": "data/recordings/TEST_COUNT_20_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "HELLO_21",
+      "word": "HELLO",
+      "timestamp": "2026-07-20T06:26:09.656066+00:00",
+      "landmarks_file": "data/recordings/HELLO_21_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "HELLO_22",
+      "word": "HELLO",
+      "timestamp": "2026-07-20T06:26:09.756614+00:00",
+      "landmarks_file": "data/recordings/HELLO_22_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "HI_23",
+      "word": "HI",
+      "timestamp": "2026-07-20T06:26:09.812367+00:00",
+      "landmarks_file": "data/recordings/HI_23_landmarks.npy",
+      "num_frames": 30
+    },
+    {
+      "id": "HI_24",
+      "word": "HI",
+      "timestamp": "2026-07-20T06:26:09.864111+00:00",
+      "landmarks_file": "data/recordings/HI_24_landmarks.npy",
+      "num_frames": 30
+    }
+  ]
+}
