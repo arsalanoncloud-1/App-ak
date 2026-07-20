@@ -58,6 +58,29 @@ Build a complete Continuous Indian Sign Language (ISL) Recognition System using 
 ✅ Recognition history panel with download/clear
 ✅ Camera start/stop controls
 ✅ Tracing beam animation on active video feed
+
+## Phase 2 Complete (2026-02)
+✅ Tab navigation: Recognition, Data Collection, Training, Video Upload
+✅ Skeleton overlay canvas on Recognition tab (toggle-able)
+✅ Data Collection UI with word selector, search, sample counts
+✅ Record button captures 30 frames per sample
+✅ Full training pipeline with:
+   - Background training thread
+   - Real-time progress polling
+   - Recharts LineChart for loss/accuracy visualization
+   - Auto model reload after training
+✅ Video File Upload with:
+   - Drag & drop / click to upload
+   - 50MB size limit
+   - Sliding window prediction across video
+   - Sentence formation from predictions
+✅ Backend endpoints:
+   - POST /api/training/start, GET /api/training/status
+   - POST /api/training/reload_model
+   - POST /api/video/upload
+   - POST /api/landmarks/extract (with include_structured for skeleton)
+✅ Testing: 22/22 backend tests passing, all 4 tabs verified end-to-end
+✅ Trained sample model with HELLO, HI (2 classes) for demo
 ✅ Scanline overlay for CV aesthetic
 ✅ All data-testids for testing
 ✅ Documentation: README.md, TRAINING_GUIDE.md, ARCHITECTURE.md

@@ -311,15 +311,23 @@ async def reload_model():
 @api_router.post("/video/upload")
 async def upload_video(file: UploadFile = File(...)):
     """Process uploaded video file and return predictions"""
+    tmp_path = None
     try:
         # Save uploaded file to temp
         with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as tmp:
             content = await file.read()
+            if len(content) == 0:
+                raise HTTPException(status_code=400, detail="Empty file uploaded")
+            if len(content) > 50 * 1024 * 1024:
+                raise HTTPException(status_code=400, detail="File too large (max 50MB)")
             tmp.write(content)
             tmp_path = tmp.name
         
         # Extract frames
         cap = cv2.VideoCapture(tmp_path)
+        if not cap.isOpened():
+            raise HTTPException(status_code=400, detail="Could not open video file")
+        
         fps = cap.get(cv2.CAP_PROP_FPS) or 30
         
         all_landmarks = []
@@ -341,7 +349,6 @@ async def upload_video(file: UploadFile = File(...)):
             frame_count += 1
         
         cap.release()
-        os.unlink(tmp_path)
         
         if len(all_landmarks) < 5:
             raise HTTPException(status_code=400, detail="Not enough landmarks extracted from video")
@@ -386,6 +393,12 @@ async def upload_video(file: UploadFile = File(...)):
     except Exception as e:
         logger.error(f"Error processing video: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.unlink(tmp_path)
+            except Exception:
+                pass
 
 
 @api_router.post("/history", response_model=RecognitionHistory)

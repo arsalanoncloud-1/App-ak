@@ -69,7 +69,7 @@ function App() {
               className={`flex items-center gap-2 px-6 py-3 font-mono text-xs uppercase tracking-wider border-r border-white/10 transition-colors whitespace-nowrap ${
                 isActive
                   ? "bg-[#121212] text-white border-b-2 border-b-[#007AFF]"
-                  : "bg-transparent text-[#A1A1AA] hover:bg-[#121212] hover:text-white"
+                  : "bg-transparent text-[#A1A1AA] hover:bg-[#121212] hover:text-white border-b-2 border-b-transparent"
               }`}
             >
               <Icon size={16} weight="regular" />

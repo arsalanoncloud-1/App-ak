@@ -40,6 +40,17 @@ export default function Training({ config, refreshConfig }) {
     };
   }, []);
 
+  // Stop polling when training is not running
+  useEffect(() => {
+    if (status.status !== "running" && status.status !== "idle") {
+      // Slow down polling when completed/failed
+      if (pollRef.current) clearInterval(pollRef.current);
+      pollRef.current = setInterval(() => {
+        fetchStats();
+      }, 5000);
+    }
+  }, [status.status]);
+
   const fetchStatus = async () => {
     try {
       const response = await axios.get(`${API}/training/status`);
