@@ -102,7 +102,7 @@ MODEL_CONFIG = {
     "sequence_length": 30,  # Number of frames per sequence
     "lstm_units": [128, 128],  # Bidirectional LSTM units
     "dropout": 0.3,
-    "learning_rate": 0.001,
+    "learning_rate": 0.0005,
     "batch_size": 32,
     "epochs": 100,
     "early_stopping_patience": 15
